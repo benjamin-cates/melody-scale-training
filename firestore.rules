@@ -1,0 +1,131 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid;
+    }
+
+    function validProgress(data) {
+      return data.keys().hasOnly([
+          'type',
+          'currentDay',
+          'chordLevel',
+          'melodyLevel',
+          'lastFinishedAt'
+        ])
+        && data.keys().hasAll([
+          'type',
+          'currentDay',
+          'chordLevel',
+          'melodyLevel',
+          'lastFinishedAt'
+        ])
+        && data.type in ['regular_hearing', 'cochlear_implant']
+        && data.currentDay is int
+        && data.currentDay >= 1
+        && data.currentDay <= 4
+        && data.chordLevel is int
+        && data.chordLevel >= 1
+        && data.chordLevel <= 8
+        && data.melodyLevel is int
+        && data.melodyLevel >= 1
+        && data.melodyLevel <= 25
+        && (data.lastFinishedAt == null || data.lastFinishedAt is timestamp);
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid)
+        && validProgress(request.resource.data)
+        && request.resource.data.currentDay == 1
+        && request.resource.data.chordLevel == 1
+        && request.resource.data.melodyLevel == 1
+        && request.resource.data.lastFinishedAt == null;
+      allow delete: if false;
+      allow update: if isOwner(uid)
+        && validProgress(request.resource.data)
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'currentDay',
+          'chordLevel',
+          'melodyLevel',
+          'lastFinishedAt'
+        ])
+        && request.resource.data.lastFinishedAt == request.time
+        && (
+          resource.data.lastFinishedAt == null
+          || request.time.toMillis()
+            >= resource.data.lastFinishedAt.toMillis() + 57600000
+        )
+        && request.resource.data.currentDay == (
+          resource.data.currentDay < 4
+            ? resource.data.currentDay + 1
+            : 4
+        )
+        && request.resource.data.chordLevel >= resource.data.chordLevel
+        && request.resource.data.melodyLevel >= resource.data.melodyLevel;
+    }
+
+    match /results/{uid}/sessions/{sessionId} {
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'trainingDay',
+          'type',
+          'startedAt',
+          'finishedAt',
+          'elapsedMs',
+          'chordLevelBefore',
+          'chordLevelAfter',
+          'melodyLevelBefore',
+          'melodyLevelAfter',
+          'results'
+        ])
+        && request.resource.data.keys().hasAll([
+          'trainingDay',
+          'type',
+          'startedAt',
+          'finishedAt',
+          'elapsedMs',
+          'chordLevelBefore',
+          'chordLevelAfter',
+          'melodyLevelBefore',
+          'melodyLevelAfter',
+          'results'
+        ])
+        && request.resource.data.trainingDay is int
+        && request.resource.data.trainingDay >= 1
+        && request.resource.data.trainingDay <= 4
+        && request.resource.data.type in ['regular_hearing', 'cochlear_implant']
+        && request.resource.data.type == get(
+          /databases/$(database)/documents/users/$(uid)
+        ).data.type
+        && request.resource.data.trainingDay == get(
+          /databases/$(database)/documents/users/$(uid)
+        ).data.currentDay
+        && request.resource.data.startedAt is timestamp
+        && request.resource.data.finishedAt == request.time
+        && request.resource.data.elapsedMs is int
+        && request.resource.data.chordLevelBefore == get(
+          /databases/$(database)/documents/users/$(uid)
+        ).data.chordLevel
+        && request.resource.data.melodyLevelBefore == get(
+          /databases/$(database)/documents/users/$(uid)
+        ).data.melodyLevel
+        && request.resource.data.chordLevelAfter == getAfter(
+          /databases/$(database)/documents/users/$(uid)
+        ).data.chordLevel
+        && request.resource.data.melodyLevelAfter == getAfter(
+          /databases/$(database)/documents/users/$(uid)
+        ).data.melodyLevel
+        && request.resource.data.results is map
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.lastFinishedAt == request.time;
+      allow read, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

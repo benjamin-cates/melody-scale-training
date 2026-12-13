@@ -6,21 +6,24 @@ import "./style/melody-analyzer.css";
 import "./style/chromatone.css";
 import "./style/player.css";
 import "./style/lesson.css";
+import "./style/experiment.css";
+import "./style/survey.css";
 import "./style/quiz.css";
 import "./style/note-test.css";
-import "./style/survey.css";
 import "./style/vocoder.css"
 import "./style/vocoder-debug.css";
 import "./style/essen-debug.css";
 import logoUrl from "./logo.svg";
 import { useEffect, useState, type ReactNode } from "react";
-import { Survey } from "./Survey";
 import { LearnerNote } from "./LearnerNote";
 import { LearnerChord } from "./LearnerChord";
 import { LearnerMelody } from "./LearnerMelody";
 import { Test } from "./Test";
 import { Explorer } from "./Explorer";
 import { Experiment } from "./Experiment";
+import { Training } from "./Training";
+import { Survey } from "./Survey";
+import { CreateAccount } from "./CreateAccount";
 import { Vocoder } from "./audio/VocoderBiquad";
 import { VocoderDebug } from "./VocoderDebug";
 import { EssenDebug } from "./EssenDebug";
@@ -37,9 +40,9 @@ export function downloadJson(filename: string, data: unknown) {
   URL.revokeObjectURL(url);
 }
 
-type Route = "explorer" | "survey" | "note_learner" | "chord_learner" | "melody_learner" | "test" | "note-test" | "experiment" | "vocoder_debug" | "essen_debug";
+type Route = "explorer" | "survey" | "note_learner" | "chord_learner" | "melody_learner" | "test" | "note-test" | "experiment" | "training" | "create_account" | "vocoder_debug" | "essen_debug";
 
-const ROUTES: { id: Exclude<Route, "experiment">; label: string }[] = [
+const ROUTES: { id: Exclude<Route, "experiment" | "create_account">; label: string }[] = [
   { id: "explorer", label: "Explorer" },
   { id: "survey", label: "Survey" },
   { id: "note_learner", label: "Note Learner" },
@@ -50,7 +53,7 @@ const ROUTES: { id: Exclude<Route, "experiment">; label: string }[] = [
 
 function getRoute(): Route {
   const value = window.location.hash.replace(/^#\/?/, "") as Route;
-  if (value === "experiment" || value === "vocoder_debug" || value === "essen_debug") return value;
+  if (value === "experiment" || value === "training" || value === "create_account" || value === "vocoder_debug" || value === "essen_debug") return value;
   return ROUTES.some((route) => route.id === value) ? value : "explorer";
 }
 
@@ -60,9 +63,10 @@ export function downloadFormJson(filename: string, form: HTMLFormElement) {
 }
 
 function Layout({ route, children }: { route: Route; children: ReactNode }) {
+  const standalone = route === "experiment" || route === "training" || route === "create_account";
   return (
-    <main className={`app-shell${route === "experiment" ? " experiment-shell" : ""}`}>
-      {route !== "experiment" && (
+    <main className={`app-shell${route === "experiment" || route === "training" ? " experiment-shell" : ""}`}>
+      {!standalone && (
         <header className="topbar">
           <a className="brand-link" href="#/explorer">
             <img className="brand-logo" src={logoUrl} alt="Logo" />
@@ -83,7 +87,7 @@ function Layout({ route, children }: { route: Route; children: ReactNode }) {
           </nav>
         </header>
       )}
-      {route !== "experiment" && <Vocoder />}
+      {!standalone && route !== "survey" && <Vocoder />}
       {children}
     </main>
   );
@@ -99,12 +103,16 @@ export function AppRoutes() {
   const page =
     route === "experiment" ? (
       <Experiment />
+    ) : route === "training" ? (
+      <Training />
+    ) : route === "survey" ? (
+      <Survey />
+    ) : route === "create_account" ? (
+      <CreateAccount />
     ) : route === "vocoder_debug" ? (
       <VocoderDebug />
     ) : route === "essen_debug" ? (
       <EssenDebug />
-    ) : route === "survey" ? (
-      <Survey />
     ) : route === "note_learner" ? (
       <LearnerNote />
     ) : route === "chord_learner" ? (

@@ -17,7 +17,10 @@
   position: relative;
   display: grid;
   place-items: center;
-  height: 190px;
+  width: min(100%, 450px);
+  aspect-ratio: 1;
+  height: auto;
+  margin: 27px auto 8px;
   color: #ef8a5b;
   font-size: 72px;
 }
@@ -64,12 +67,136 @@
 .sequence-status.is-incorrect {
   color: #ff9b91;
 }
+.training-debug-question {
+  display: block;
+  margin: 0 0 10px;
+  color: #f2c84b;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.training-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -4px 0 24px;
+  color: #f2f0e9;
+  font:
+    12px "Trebuchet MS",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.training-progress-track {
+  height: 8px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #506067;
+}
+.training-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #ef8a5b;
+  transition: width 180ms ease;
+}
+.training-results h1 {
+  margin: 20px 0;
+  text-align: center;
+}
+.training-results-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.training-results-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  border-bottom: 1px solid #506067;
+  padding: 12px 4px;
+  color: #c2cbc6;
+  font:
+    13px "Trebuchet MS",
+    sans-serif;
+}
+.training-results-list strong {
+  color: #f2f0e9;
+  font-size: 18px;
+}
+.training-results-list small {
+  grid-column: 1 / -1;
+  color: #98a5a4;
+  font-size: 11px;
+}
+.training-results .lesson-body,
+.training-results .muted {
+  margin: 18px 0;
+  line-height: 1.6;
+}
+.training-results .primary-button {
+  width: 100%;
+}
+.training-feedback-hud {
+  position: fixed;
+  z-index: 1000;
+  top: 20px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  padding: 12px 20px;
+  background: #26353c;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 28%);
+  transform: translateX(-50%);
+  animation: training-feedback-appear 160ms ease-out;
+}
+.training-feedback-hud.is-correct {
+  color: #91d7a4;
+}
+.training-feedback-hud.is-incorrect {
+  color: #ff9b91;
+}
+.training-feedback-icon {
+  font:
+    bold 28px "Trebuchet MS",
+    sans-serif;
+  line-height: 1;
+}
+.training-feedback-copy {
+  display: grid;
+  gap: 3px;
+  font:
+    12px "Trebuchet MS",
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.training-feedback-copy strong {
+  font-size: 14px;
+}
+@keyframes training-feedback-appear {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
 .test-card .player-controls {
   margin-top: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .test-card.new-sequence,
-  .new-sequence .test-art {
+  .new-sequence .test-art,
+  .training-feedback-hud {
     animation: none;
   }
 }
@@ -115,6 +242,12 @@
 }
 .choice-row label.selected {
   border-color: #ef8a5b;
+  color: #f2f0e9;
+}
+.choice-row label.is-playing {
+  outline: 3px solid #f2c84b;
+  outline-offset: 2px;
+  border-color: #f2c84b;
   color: #f2f0e9;
 }
 .test-answer-options label.locked {

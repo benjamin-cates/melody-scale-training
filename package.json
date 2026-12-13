@@ -13,6 +13,7 @@
     "extract-mono-simple-piano": "bun scripts/extract-mono-simple-piano.ts"
   },
   "dependencies": {
+    "firebase": "^13.4.0",
     "react": "^19",
     "react-dom": "^19",
     "spessasynth_core": "^4.4.10",

@@ -1,0 +1,197 @@
+.experiment-login-page {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: clamp(36px, 8vh, 80px) 20px;
+}
+.experiment-login-card {
+  width: min(100%, 520px);
+  min-height: 0;
+  margin: auto;
+  border-top: 3px solid #ef8a5b;
+  padding: clamp(30px, 5vw, 48px);
+  box-shadow: 0 18px 48px rgb(38 53 60 / 16%);
+}
+.experiment-login-card h1 {
+  margin: 8px 0 16px;
+  font-size: clamp(38px, 5vw, 52px);
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+.experiment-login-copy {
+  margin: 0;
+  font-size: 15px;
+}
+.experiment-login-form {
+  display: grid;
+  gap: 18px;
+  margin-top: 30px;
+}
+.experiment-login-field {
+  display: grid;
+  gap: 8px;
+  color: #c2cbc6;
+  font:
+    11px "Trebuchet MS",
+    sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.experiment-login-field input,
+.experiment-login-field select {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #718087;
+  border-radius: 2px;
+  padding: 11px 13px;
+  background: #f2f0e9;
+  color: #26353c;
+  font:
+    16px Georgia,
+    serif;
+  letter-spacing: normal;
+  text-transform: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.experiment-login-field input:focus-visible,
+.experiment-login-field select:focus-visible {
+  border-color: #ef8a5b;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgb(239 138 91 / 28%);
+}
+.experiment-login-error {
+  margin: 0;
+  border-left: 3px solid #ff9b91;
+  padding: 11px 13px;
+  background: rgb(255 155 145 / 10%);
+  color: #ffb1a9;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.experiment-login-submit {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 2px;
+}
+.experiment-login-submit:focus-visible {
+  outline: 3px solid #f2c84b;
+  outline-offset: 3px;
+}
+.experiment-login-reset {
+  justify-self: center;
+  border: 0;
+  padding: 4px 8px;
+  background: transparent;
+  color: #ef8a5b;
+  cursor: pointer;
+  font:
+    12px "Trebuchet MS",
+    sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.experiment-login-reset:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.experiment-login-reset:focus-visible {
+  outline: 2px solid #f2c84b;
+  outline-offset: 3px;
+}
+.experiment-login-status {
+  margin: 0;
+  color: #c2cbc6;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+.experiment-login-return {
+  margin: 24px 0 0;
+  text-align: center;
+}
+.experiment-login-return a {
+  color: #ef8a5b;
+  font-size: 14px;
+  text-underline-offset: 3px;
+}
+.experiment-login-submit[href] {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+.debug-level-guide {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid #506067;
+  padding-top: 16px;
+}
+.debug-level-guide h2,
+.debug-level-guide h3,
+.debug-level-guide p {
+  margin: 0;
+}
+.debug-level-guide h2 {
+  color: #f2c84b;
+  font:
+    11px "Trebuchet MS",
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.debug-level-guide-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.debug-level-guide h3 {
+  margin-bottom: 6px;
+  color: #f2f0e9;
+  font:
+    12px "Trebuchet MS",
+    sans-serif;
+  text-transform: uppercase;
+}
+.debug-level-guide ol {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  color: #c2cbc6;
+  font:
+    11px "Trebuchet MS",
+    sans-serif;
+  list-style: none;
+}
+.debug-level-guide li {
+  display: grid;
+  gap: 2px;
+  border-left: 2px solid transparent;
+  padding: 3px 5px;
+}
+.debug-level-guide li.is-selected {
+  border-left-color: #f2c84b;
+  background: rgb(242 200 75 / 10%);
+  color: #f2f0e9;
+}
+.debug-level-guide p {
+  color: #98a5a4;
+  font:
+    10px "Trebuchet MS",
+    sans-serif;
+}
+.debug-level-guide p {
+  margin-top: 6px;
+  line-height: 1.4;
+}
+@media (max-width: 680px) {
+  .experiment-login-page {
+    min-height: calc(100vh - 24px);
+    padding: 24px 16px;
+  }
+  .experiment-login-card {
+    padding: 28px 22px;
+  }
+  .experiment-login-card h1 {
+    font-size: clamp(34px, 10vw, 44px);
+  }
+}

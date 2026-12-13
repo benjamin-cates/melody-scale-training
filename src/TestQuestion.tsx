@@ -3,38 +3,68 @@ import { getAudioContext, playTone, type AudioVoice } from "./audio/audio";
 import { CHORD_SEQUENCE_DURATION, CHORD_SEQUENCE_GAP, getChordPlaybackEvents, type ChordPlaybackEvent } from "./audio/chord-playback";
 import { Chromatone } from "./audio/Chromatone";
 import { MusicSymbol, type MusicSymbolType } from "./audio/MusicSymbol";
-import { decodeSongNotes, getSongNotes, NOTE_NAMES, SONGS, type Song, type SongNote } from "./audio/music";
+import { getEssenPracticeNotes } from "./audio/essen-practice";
+import {
+    convertSongModeNotes,
+    decodeSongNotes,
+    getSongNotes,
+    NOTE_NAMES,
+    SONGS,
+    type Scale,
+    type Song,
+    type SongNote,
+} from "./audio/music";
 import { useSongClassification } from "./audio/useSongClassification";
 
 type PitchAnswer = "increasing" | "decreasing";
 type ChordAnswer = "same" | "different";
+type ChordOddballAnswer = "first" | "second" | "third";
 type MelodyAnswer = "major" | "minor";
-type Answer = PitchAnswer | ChordAnswer | MelodyAnswer;
+type Answer = PitchAnswer | ChordAnswer | ChordOddballAnswer | MelodyAnswer;
+type SequencedPlaybackEvent = ChordPlaybackEvent & { sequenceIndex?: number };
 
 export interface Question {
     id: string;
     guidance?: "visual" | "visual-enhanced" | "answer" | "none";
     type: "pitch" | "chord" | "melody";
+    trainingPhase?: "practice" | "evaluation";
     rootNote?: number;
     secondNote?: number;
-    secondInterval?: 3 | 4 | 7;
+    secondInterval?: number;
+    chordIntervals?: [number, number, number];
+    melodyPair?: {
+        first: { mode: Scale; tempoBpm: number };
+        second: { mode: Scale; tempoBpm: number };
+    };
     presentation?: "note-note-chord";
     songTitle?: string;
+    trainingLevel?: number;
+    frequencyHz?: 110 | 220 | 440;
+    frequencyRovingSemitones?: number;
+    tempoBpm?: number;
+    tempoDifferenceBpm?: number;
+    transposeSemitones?: number;
+    sourceTonic?: number;
+    sourceScale?: Scale;
+    melodyMode?: Scale;
     correctAnswer: Answer;
 }
 
 export type UserResponse = {
     question: Question;
     answer: Answer;
-    startedAt: string;
-    timeElapsedMs: number;
-    replayEvents: number[];
+    isEvaluation: boolean;
+    startedAt?: string;
+    timeElapsedMs?: number;
+    replayEvents?: number[];
 };
 
 type TestQuestionProps = {
     question: Question;
     giveAnswerFeedback: boolean;
     isDebug: boolean;
+    recordTiming?: boolean;
+    debugSkipLabel?: string;
     onResponse: (response: UserResponse) => void;
     onSkip: () => void;
 };
@@ -47,9 +77,21 @@ function optionsFor(question: Question): { value: Answer; label: string }[] {
         ];
     }
     if (question.type === "chord") {
+        if (question.chordIntervals) {
+            return (["first", "second", "third"] as const).map((value) => ({
+                value,
+                label: value[0].toUpperCase() + value.slice(1),
+            }));
+        }
         return [
             { value: "same", label: "Same" },
             { value: "different", label: "Different" },
+        ];
+    }
+    if (question.melodyPair) {
+        return [
+            { value: "first", label: "First" },
+            { value: "second", label: "Second" },
         ];
     }
     return [
@@ -58,7 +100,7 @@ function optionsFor(question: Question): { value: Answer; label: string }[] {
     ];
 }
 
-async function getPlaybackEvents(question: Question, melodySong?: Song): Promise<ChordPlaybackEvent[]> {
+async function getPlaybackEvents(question: Question, melodySong?: Song): Promise<SequencedPlaybackEvent[]> {
     if (question.type === "pitch") {
         return [
             { noteIndices: [question.rootNote!], onset: 0, duration: 0.7 },
@@ -67,6 +109,13 @@ async function getPlaybackEvents(question: Question, melodySong?: Song): Promise
     }
     if (question.type === "chord") {
         const root = question.rootNote!;
+        if (question.chordIntervals) {
+            return question.chordIntervals.flatMap((interval, index) =>
+                getChordPlaybackEvents(
+                    [root, root + interval],
+                    index * (CHORD_SEQUENCE_DURATION + CHORD_SEQUENCE_GAP),
+                ).map((event) => ({ ...event, sequenceIndex: index })));
+        }
         const first: [number, number] = [root, root + 4];
         const second: [number, number] = [root, root + question.secondInterval!];
         return [
@@ -74,35 +123,86 @@ async function getPlaybackEvents(question: Question, melodySong?: Song): Promise
             ...getChordPlaybackEvents(second, CHORD_SEQUENCE_DURATION + CHORD_SEQUENCE_GAP),
         ];
     }
-    let notes = await getSongNotes(melodySong!);
-    let curOnset = 0;
-    return notes.flatMap((note) => {
-        const onset = note.onset ?? curOnset;
-        if (onset >= 15) return [];
-        curOnset = onset + (note.duration ?? 0);
-        return [{
-            noteIndices: note.noteIndices,
-            onset: onset * 0.5,
-            duration: Math.min(note.duration * 0.5, 1),
-        }];
-    });
+    let notes: SongNote[];
+    if (question.sourceTonic !== undefined) {
+        if (!question.songTitle) throw new Error("Essen practice question is missing its song title.");
+        notes = getEssenPracticeNotes(question.songTitle);
+    } else {
+        notes = await getSongNotes(melodySong!);
+    }
+    const transpose = question.transposeSemitones ?? 0;
+    const getModeNotes = (mode: Scale) =>
+        question.sourceTonic !== undefined
+        && question.sourceScale
+        && question.sourceScale !== mode
+            ? convertSongModeNotes(notes, question.sourceTonic, question.sourceScale)
+            : notes;
+    const getMelodyEvents = (
+        melodyNotes: SongNote[],
+        tempoBpm: number,
+        startAt: number,
+        sequenceIndex?: number,
+    ) => {
+        let curOnset = 0;
+        const beatDuration = 60 / tempoBpm;
+        const events = melodyNotes.flatMap((note): SequencedPlaybackEvent[] => {
+            const onset = note.onset ?? curOnset;
+            if (onset >= 15) return [];
+            curOnset = onset + note.duration;
+            return [{
+                noteIndices: note.noteIndices.map((noteIndex) => noteIndex + transpose),
+                onset: startAt + onset * beatDuration,
+                duration: note.duration * beatDuration,
+                ...(sequenceIndex === undefined ? {} : { sequenceIndex }),
+            }];
+        });
+        const duration = Math.max(0, ...events.map((event) => event.onset + event.duration)) - startAt;
+        return { events, duration };
+    };
+
+    if (question.melodyPair) {
+        const first = getMelodyEvents(
+            getModeNotes(question.melodyPair.first.mode),
+            question.melodyPair.first.tempoBpm,
+            0,
+            0,
+        );
+        const second = getMelodyEvents(
+            getModeNotes(question.melodyPair.second.mode),
+            question.melodyPair.second.tempoBpm,
+            first.duration + CHORD_SEQUENCE_GAP,
+            1,
+        );
+        return [...first.events, ...second.events];
+    }
+
+    const melodyMode = question.melodyMode ?? question.sourceScale ?? "major";
+    return getMelodyEvents(
+        getModeNotes(melodyMode),
+        question.tempoBpm ?? 104,
+        0,
+    ).events;
 }
 
 export function TestQuestion({
     question,
     giveAnswerFeedback,
     isDebug,
+    recordTiming = true,
+    debugSkipLabel,
     onResponse,
     onSkip,
 }: TestQuestionProps) {
     const [answer, setAnswer] = useState<Answer | null>(null);
-    const startedAt = useRef(new Date());
+    const startedAt = useRef<Date | null>(recordTiming ? new Date() : null);
     const replayEvents = useRef<number[]>([]);
+    const playbackStartTimeout = useRef<number | null>(null);
     const oscillators = useRef<AudioVoice[]>([]);
     const animationFrame = useRef<number | null>(null);
     const activeNotesSignature = useRef("");
     const previousActiveEventIndices = useRef<number[]>([]);
     const [activeNotes, setActiveNotes] = useState<SongNote[]>([]);
+    const [activeChoiceIndex, setActiveChoiceIndex] = useState<number | null>(null);
     const [noteAttack, setNoteAttack] = useState<{ id: number; noteIndices: number[] } | null>(null);
 
     const stopPlayback = () => {
@@ -121,6 +221,7 @@ export function TestQuestion({
         activeNotesSignature.current = "";
         previousActiveEventIndices.current = [];
         setActiveNotes([]);
+        setActiveChoiceIndex(null);
     };
 
     const playQuestion = async () => {
@@ -132,6 +233,17 @@ export function TestQuestion({
             ? SONGS.find((song) => song.title === question.songTitle)
             : undefined;
         const events = await getPlaybackEvents(question, melodySong);
+        const sequenceWindows = new Map<number, { start: number; end: number }>();
+        for (const event of events) {
+            if (event.sequenceIndex === undefined) continue;
+            const window = sequenceWindows.get(event.sequenceIndex);
+            sequenceWindows.set(event.sequenceIndex, {
+                start: window ? Math.min(window.start, event.onset) : event.onset,
+                end: window
+                    ? Math.max(window.end, event.onset + event.duration)
+                    : event.onset + event.duration,
+            });
+        }
         console.log(events);
         events.forEach((event) => {
             event.noteIndices.forEach((noteIndex) => {
@@ -143,6 +255,13 @@ export function TestQuestion({
 
         const updateActiveNotes = () => {
             const elapsed = context.currentTime - start;
+            if (sequenceWindows.size > 0) {
+                const nextChoiceIndex = [...sequenceWindows.entries()].find(
+                    ([, window]) => elapsed >= window.start && elapsed < window.end,
+                )?.[0] ?? null;
+                setActiveChoiceIndex((current) =>
+                    current === nextChoiceIndex ? current : nextChoiceIndex);
+            }
             const activeEventIndices: number[] = [];
             const nextActiveNotes: SongNote[] = [];
             events.forEach((event, index) => {
@@ -173,27 +292,45 @@ export function TestQuestion({
     };
 
     useEffect(() => {
-        startedAt.current = new Date();
-        replayEvents.current = [0];
-        playQuestion();
-        return stopPlayback;
-    }, [question]);
+        startedAt.current = recordTiming ? new Date() : null;
+        replayEvents.current = recordTiming ? [0] : [];
+        playbackStartTimeout.current = window.setTimeout(() => {
+            playbackStartTimeout.current = null;
+            void playQuestion();
+        }, 1000);
+        return () => {
+            if (playbackStartTimeout.current !== null) {
+                window.clearTimeout(playbackStartTimeout.current);
+                playbackStartTimeout.current = null;
+            }
+            stopPlayback();
+        };
+    }, [question, recordTiming]);
 
     const hearAgain = () => {
-        replayEvents.current = [...replayEvents.current, Date.now() - startedAt.current.getTime()];
+        if (playbackStartTimeout.current !== null) {
+            window.clearTimeout(playbackStartTimeout.current);
+            playbackStartTimeout.current = null;
+        }
+        if (recordTiming && startedAt.current) {
+            replayEvents.current = [...replayEvents.current, Date.now() - startedAt.current.getTime()];
+        }
         playQuestion();
     };
 
     const submitAnswer = () => {
         if (answer === null) return;
-        const submittedAt = new Date();
-        onResponse({
+        const response: UserResponse = {
             question,
             answer,
-            startedAt: startedAt.current.toISOString(),
-            timeElapsedMs: submittedAt.getTime() - startedAt.current.getTime(),
-            replayEvents: replayEvents.current,
-        });
+            isEvaluation: question.trainingPhase === "evaluation",
+        };
+        if (recordTiming && startedAt.current) {
+            response.startedAt = startedAt.current.toISOString();
+            response.timeElapsedMs = Date.now() - startedAt.current.getTime();
+            response.replayEvents = replayEvents.current;
+        }
+        onResponse(response);
     };
 
     const feedbackClass = answer === null
@@ -207,18 +344,34 @@ export function TestQuestion({
     const melodyKey = useSongClassification(melodySong ?? null);
     const showVisual = question.guidance === "visual" || question.guidance === "visual-enhanced";
     const showEnhancedVisual = question.guidance === "visual-enhanced";
-    const questionTonic = melodySong
-        ? melodyKey.status === "ready" ? melodyKey.classification?.tonic : undefined
+    const originalTonic = question.sourceTonic ?? (melodySong
+        ? melodyKey.status === "ready"
+            ? melodyKey.classification?.tonic
+            : melodySong.tonic
+        : undefined);
+    const questionTonic = melodySong && originalTonic !== undefined
+        ? ((originalTonic + (question.transposeSemitones ?? 0)) % 12 + 12) % 12
         : (
-        question.rootNote === undefined
-            ? undefined
-            : ((question.rootNote + 21) % 12 + 12) % 12
-    );
+            question.rootNote === undefined
+                ? undefined
+                : ((question.rootNote + 21) % 12 + 12) % 12
+        );
+    const melodyScale = question.melodyPair
+        ? activeChoiceIndex === 0
+            ? question.melodyPair.first.mode
+            : activeChoiceIndex === 1 ? question.melodyPair.second.mode : undefined
+        : question.melodyMode ?? (melodySong
+            ? melodyKey.status === "ready"
+                ? melodyKey.classification?.scale
+                : melodySong.scale
+            : undefined);
     const questionKeyLabel = melodySong
-        ? melodyKey.status === "ready" ? melodyKey.label : undefined
+        ? questionTonic !== undefined && melodyScale
+            ? `${NOTE_NAMES[questionTonic]} ${melodyScale}`
+            : undefined
         : (
-        questionTonic === undefined ? undefined : `${NOTE_NAMES[questionTonic]} major`
-    );
+            questionTonic === undefined ? undefined : `${NOTE_NAMES[questionTonic]} major`
+        );
     const questionSymbol: MusicSymbolType | undefined = question.type === "chord"
         ? "chord"
         : question.type === "melody" ? "melody"
@@ -261,22 +414,43 @@ export function TestQuestion({
             <p className={`sequence-status ${giveAnswerFeedback ? feedbackClass : ""}`} aria-live="polite">
                 {giveAnswerFeedback && answer !== null
                     ? answer === question.correctAnswer ? "Correct" : "Not quite"
+                    : question.type === "chord" && question.chordIntervals
+                        ? "Which one is different?"
+                    : question.type === "melody" && question.melodyPair
+                        ? "Which song is in major mode (Happier)?"
                     : "Listen, then choose an answer"}
             </p>
             <form className="test-form" onSubmit={(event) => { event.preventDefault(); submitAnswer(); }}>
                 <fieldset>
                     <div className="choice-row">
-                        {optionsFor(question).map((option) => (
-                            <label className={answer === option.value ? "selected" : ""} key={option.value}>
-                                <input
-                                    type="radio"
-                                    name={question.id}
-                                    checked={answer === option.value}
-                                    onChange={() => setAnswer(option.value)}
-                                />
-                                {option.label}
-                            </label>
-                        ))}
+                        {optionsFor(question).map((option) => {
+                            const optionIndex = option.value === "first"
+                                ? 0
+                                : option.value === "second"
+                                    ? 1
+                                    : option.value === "third" ? 2 : -1;
+                            const isPlaying = (question.chordIntervals !== undefined
+                                || question.melodyPair !== undefined)
+                                && activeChoiceIndex === optionIndex;
+                            return (
+                                <label
+                                    aria-label={isPlaying ? `${option.label}, currently playing` : option.label}
+                                    className={[
+                                        answer === option.value ? "selected" : "",
+                                        isPlaying ? "is-playing" : "",
+                                    ].filter(Boolean).join(" ")}
+                                    key={option.value}
+                                >
+                                    <input
+                                        type="radio"
+                                        name={question.id}
+                                        checked={answer === option.value}
+                                        onChange={() => setAnswer(option.value)}
+                                    />
+                                    {option.label}
+                                </label>
+                            );
+                        })}
                     </div>
                 </fieldset>
                 <div className="test-actions">
@@ -285,7 +459,7 @@ export function TestQuestion({
                     </button>
                     {isDebug && (
                         <button className="secondary-button" type="button" onClick={onSkip}>
-                            Skip 10 questions
+                            {debugSkipLabel ?? "Skip 10 questions"}
                         </button>
                     )}
                     <button className="primary-button" type="submit" disabled={answer === null}>

@@ -1,0 +1,326 @@
+.experiment-analysis {
+  padding-bottom: 40px;
+}
+.analysis-heading {
+  max-width: 740px;
+  margin-bottom: 34px;
+}
+.analysis-heading h1 {
+  margin-bottom: 20px;
+}
+.analysis-upload {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  margin-top: 22px;
+  border: 1px solid #26353c;
+  padding: 0 17px;
+  background: #26353c;
+  color: #f2f0e9;
+  cursor: pointer;
+  font:
+    11px "Trebuchet MS",
+    sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.analysis-upload:focus-within {
+  outline: 3px solid #f2c84b;
+  outline-offset: 3px;
+}
+.analysis-upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+.analysis-errors {
+  margin: 0 0 24px;
+  border-left: 3px solid #c76745;
+  padding: 12px 16px;
+  background: rgb(199 103 69 / 9%);
+  color: #26353c;
+  font-size: 14px;
+}
+.analysis-errors p {
+  margin: 0;
+}
+.analysis-errors ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+.analysis-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 48px;
+}
+.analysis-metric {
+  min-height: 150px;
+  border-top: 3px solid #c76745;
+  padding: 20px;
+  background: #26353c;
+  color: #f2f0e9;
+}
+.analysis-metric .eyebrow {
+  color: #c2cbc6;
+}
+.analysis-metric strong {
+  display: block;
+  margin: 12px 0;
+  color: #f2c84b;
+  font:
+    32px Georgia,
+    serif;
+  font-weight: 400;
+}
+.analysis-metric p:last-child {
+  margin: 0;
+  color: #c2cbc6;
+  font-size: 13px;
+}
+.analysis-summary-block {
+  margin-bottom: 42px;
+}
+.analysis-summary-block h2 {
+  margin: 0 0 18px;
+}
+.analysis-score-table td span {
+  color: #6c7475;
+  font-size: 10px;
+}
+.analysis-chart {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.analysis-chart-description {
+  margin: -8px 0 16px;
+  color: #6c7475;
+  font-size: 13px;
+}
+.analysis-chart-category {
+  display: grid;
+  align-content: start;
+  gap: 13px;
+  border-top: 3px solid #26353c;
+  padding: 16px;
+  background: #f2f0e9;
+}
+.analysis-chart-category h3 {
+  margin: 0 0 3px;
+  font:
+    16px Georgia,
+    serif;
+  font-weight: 400;
+}
+.analysis-chart-row {
+  display: grid;
+  grid-template-columns: 82px minmax(40px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.analysis-chart-label {
+  color: #6c7475;
+  font:
+    9px "Trebuchet MS",
+    sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.analysis-chart-track {
+  height: 13px;
+  background: #dedcd3;
+}
+.analysis-chart-track span {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  background: #c76745;
+}
+.analysis-chart-visual span {
+  background: #267c7a;
+}
+.analysis-chart-row strong {
+  min-width: 34px;
+  color: #26353c;
+  font:
+    12px "Trebuchet MS",
+    sans-serif;
+  text-align: right;
+}
+.analysis-chart-row small {
+  grid-column: 2 / 4;
+  margin-top: -6px;
+  color: #6c7475;
+  font-size: 10px;
+}
+.analysis-score-table,
+.analysis-participant-table {
+  min-width: 620px;
+}
+.analysis-participant-table {
+  min-width: 860px;
+}
+.analysis-participant-table th,
+.analysis-participant-table td {
+  text-align: center;
+}
+.analysis-participant-table th:first-child,
+.analysis-participant-table td:first-child {
+  max-width: 240px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.analysis-participant-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 12px;
+}
+.analysis-select {
+  display: grid;
+  gap: 7px;
+  min-width: min(100%, 320px);
+  color: #6c7475;
+  font:
+    10px "Trebuchet MS",
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.analysis-select select {
+  min-height: 42px;
+  border: 1px solid #a8b1ae;
+  border-radius: 0;
+  padding: 8px 12px;
+  background: #f2f0e9;
+  color: #26353c;
+  font: 14px Georgia, serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.analysis-select select:focus-visible {
+  outline: 3px solid #f2c84b;
+  outline-offset: 2px;
+}
+.analysis-participant-meta {
+  margin: 0 0 18px;
+  color: #6c7475;
+  font-size: 13px;
+}
+.analysis-events {
+  display: grid;
+  gap: 14px;
+}
+.analysis-event-group {
+  min-width: 0;
+  border: 1px solid #c9c7be;
+  background: #f2f0e9;
+}
+.analysis-event-group > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid #c9c7be;
+  padding: 14px 18px;
+}
+.analysis-event-group h3 {
+  margin: 0;
+  color: #26353c;
+  font:
+    16px Georgia,
+    serif;
+  font-weight: 400;
+}
+.analysis-event-group > header span {
+  color: #6c7475;
+  font:
+    10px "Trebuchet MS",
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.analysis-table-wrap {
+  overflow-x: auto;
+}
+.analysis-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.analysis-table th,
+.analysis-table td {
+  border-bottom: 1px solid #dedcd3;
+  padding: 10px 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.analysis-table th {
+  color: #6c7475;
+  font:
+    9px "Trebuchet MS",
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.analysis-table tr:last-child td {
+  border-bottom: 0;
+}
+.analysis-segment {
+  margin: 0;
+  padding: 16px 18px;
+  color: #6c7475;
+  font-size: 13px;
+}
+.analysis-empty {
+  border-top: 1px solid #c9c7be;
+  padding-top: 20px;
+  color: #6c7475;
+  font-size: 14px;
+  line-height: 1.6;
+}
+@media (max-width: 680px) {
+  .experiment-analysis {
+    padding: 0 16px 32px;
+  }
+  .analysis-summary {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-bottom: 36px;
+  }
+  .analysis-chart {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .analysis-summary-block {
+    margin-bottom: 34px;
+  }
+  .analysis-metric {
+    min-height: 0;
+    padding: 16px 18px;
+  }
+  .analysis-metric strong {
+    margin: 8px 0;
+    font-size: 28px;
+  }
+  .analysis-participant-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .analysis-select {
+    min-width: 0;
+  }
+  .analysis-event-group > header {
+    align-items: start;
+    flex-direction: column;
+    gap: 6px;
+  }
+}

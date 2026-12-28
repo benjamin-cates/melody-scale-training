@@ -13,6 +13,7 @@ import "./style/note-test.css";
 import "./style/vocoder.css"
 import "./style/vocoder-debug.css";
 import "./style/essen-debug.css";
+import "./style/experiment-analysis.css";
 import logoUrl from "./logo.svg";
 import { useEffect, useState, type ReactNode } from "react";
 import { LearnerNote } from "./LearnerNote";
@@ -27,6 +28,7 @@ import { CreateAccount } from "./CreateAccount";
 import { Vocoder } from "./audio/VocoderBiquad";
 import { VocoderDebug } from "./VocoderDebug";
 import { EssenDebug } from "./EssenDebug";
+import { ExperimentAnalysis } from "./ExperimentAnalysis";
 
 export function downloadJson(filename: string, data: unknown) {
   const blob = new Blob([JSON.stringify(data, null, 2)], {
@@ -40,7 +42,7 @@ export function downloadJson(filename: string, data: unknown) {
   URL.revokeObjectURL(url);
 }
 
-type Route = "explorer" | "survey" | "note_learner" | "chord_learner" | "melody_learner" | "test" | "note-test" | "experiment" | "training" | "create_account" | "vocoder_debug" | "essen_debug";
+type Route = "explorer" | "survey" | "note_learner" | "chord_learner" | "melody_learner" | "test" | "note-test" | "experiment" | "experiment_analysis" | "training" | "create_account" | "vocoder_debug" | "essen_debug";
 
 const ROUTES: { id: Exclude<Route, "experiment" | "create_account">; label: string }[] = [
   { id: "explorer", label: "Explorer" },
@@ -53,7 +55,7 @@ const ROUTES: { id: Exclude<Route, "experiment" | "create_account">; label: stri
 
 function getRoute(): Route {
   const value = window.location.hash.replace(/^#\/?/, "") as Route;
-  if (value === "experiment" || value === "training" || value === "create_account" || value === "vocoder_debug" || value === "essen_debug") return value;
+  if (value === "experiment" || value === "experiment_analysis" || value === "training" || value === "create_account" || value === "vocoder_debug" || value === "essen_debug") return value;
   return ROUTES.some((route) => route.id === value) ? value : "explorer";
 }
 
@@ -103,6 +105,8 @@ export function AppRoutes() {
   const page =
     route === "experiment" ? (
       <Experiment />
+    ) : route === "experiment_analysis" ? (
+      <ExperimentAnalysis />
     ) : route === "training" ? (
       <Training />
     ) : route === "survey" ? (

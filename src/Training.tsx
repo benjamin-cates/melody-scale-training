@@ -99,29 +99,15 @@ function serializeResponses(responses: UserResponse[]) {
         id: question.id,
         type: question.type,
         guidance: question.guidance ?? "none",
-        ...(question.trainingPhase === undefined ? {} : { trainingPhase: question.trainingPhase }),
         correctAnswer: question.correctAnswer,
-        ...(question.rootNote === undefined ? {} : { rootNote: question.rootNote }),
-        ...(question.secondNote === undefined ? {} : { secondNote: question.secondNote }),
-        ...(question.secondInterval === undefined ? {} : { secondInterval: question.secondInterval }),
         ...(question.chordIntervals === undefined ? {} : { chordIntervals: question.chordIntervals }),
-        ...(question.melodyPair === undefined ? {} : { melodyPair: question.melodyPair }),
         ...(question.songTitle === undefined ? {} : { songTitle: question.songTitle }),
-        ...(question.trainingLevel === undefined ? {} : { trainingLevel: question.trainingLevel }),
-        ...(question.frequencyHz === undefined ? {} : { frequencyHz: question.frequencyHz }),
-        ...(question.frequencyRovingSemitones === undefined
-          ? {}
-          : { frequencyRovingSemitones: question.frequencyRovingSemitones }),
-        ...(question.tempoBpm === undefined ? {} : { tempoBpm: question.tempoBpm }),
+        ...(question.type === "chord" && question.rootNote !== undefined
+          ? { tonicHz: 27.5 * 2 ** (question.rootNote / 12) }
+          : {}),
         ...(question.tempoDifferenceBpm === undefined
           ? {}
           : { tempoDifferenceBpm: question.tempoDifferenceBpm }),
-        ...(question.transposeSemitones === undefined
-          ? {}
-          : { transposeSemitones: question.transposeSemitones }),
-        ...(question.sourceTonic === undefined ? {} : { sourceTonic: question.sourceTonic }),
-        ...(question.sourceScale === undefined ? {} : { sourceScale: question.sourceScale }),
-        ...(question.melodyMode === undefined ? {} : { melodyMode: question.melodyMode }),
       },
       answer: response.answer,
       isEvaluation: response.isEvaluation,

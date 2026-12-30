@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { getAudioContext, playTone, type AudioVoice } from "./audio/audio";
+import {
+    getAudioContext,
+    getTimbre,
+    playTone,
+    preloadTimbre,
+    type AudioVoice,
+} from "./audio/audio";
 import { CHORD_SEQUENCE_DURATION, CHORD_SEQUENCE_GAP, getChordPlaybackEvents, type ChordPlaybackEvent } from "./audio/chord-playback";
 import { Chromatone } from "./audio/Chromatone";
 import { MusicSymbol, type MusicSymbolType } from "./audio/MusicSymbol";
@@ -200,6 +206,8 @@ export function TestQuestion({
     const replayEvents = useRef<number[]>([]);
     const playbackStartTimeout = useRef<number | null>(null);
     const oscillators = useRef<AudioVoice[]>([]);
+    const soundFontStartTimeouts = useRef<number[]>([]);
+    const playbackGeneration = useRef(0);
     const animationFrame = useRef<number | null>(null);
     const activeNotesSignature = useRef("");
     const previousActiveEventIndices = useRef<number[]>([]);
@@ -208,6 +216,9 @@ export function TestQuestion({
     const [noteAttack, setNoteAttack] = useState<{ id: number; noteIndices: number[] } | null>(null);
 
     const stopPlayback = () => {
+        playbackGeneration.current += 1;
+        soundFontStartTimeouts.current.forEach((timeout) => window.clearTimeout(timeout));
+        soundFontStartTimeouts.current = [];
         if (animationFrame.current !== null) {
             cancelAnimationFrame(animationFrame.current);
             animationFrame.current = null;
@@ -228,13 +239,27 @@ export function TestQuestion({
 
     const playQuestion = async () => {
         stopPlayback();
+        const generation = playbackGeneration.current;
         const context = getAudioContext();
-        void context.resume();
-        const start = context.currentTime + 0.05;
+        await context.resume();
+        if (playbackGeneration.current !== generation) return;
         const melodySong = question.type === "melody"
             ? SONGS.find((song) => song.title === question.songTitle)
             : undefined;
         const events = await getPlaybackEvents(question, melodySong);
+        if (playbackGeneration.current !== generation) return;
+        const timbre = getTimbre();
+        const usesSoundFont = timbre === "piano" || timbre === "marimba";
+        if (usesSoundFont) {
+            try {
+                await preloadTimbre(timbre);
+            } catch (error) {
+                console.error(`Unable to prepare ${timbre} SoundFont for question playback`, error);
+                return;
+            }
+            if (playbackGeneration.current !== generation) return;
+        }
+        const start = context.currentTime + 0.05;
         const sequenceWindows = new Map<number, { start: number; end: number }>();
         for (const event of events) {
             if (event.sequenceIndex === undefined) continue;
@@ -246,12 +271,20 @@ export function TestQuestion({
                     : event.onset + event.duration,
             });
         }
-        console.log(events);
         events.forEach((event) => {
             event.noteIndices.forEach((noteIndex) => {
-                oscillators.current.push(
-                    playTone(noteIndex, start + event.onset, event.duration),
-                );
+                const noteStart = start + event.onset;
+                if (usesSoundFont) {
+                    const timeout = window.setTimeout(() => {
+                        soundFontStartTimeouts.current = soundFontStartTimeouts.current
+                            .filter((scheduledTimeout) => scheduledTimeout !== timeout);
+                        if (playbackGeneration.current !== generation) return;
+                        oscillators.current.push(playTone(noteIndex, noteStart, event.duration));
+                    }, Math.max(0, (noteStart - context.currentTime) * 1000));
+                    soundFontStartTimeouts.current.push(timeout);
+                } else {
+                    oscillators.current.push(playTone(noteIndex, noteStart, event.duration));
+                }
             });
         });
 
@@ -327,11 +360,10 @@ export function TestQuestion({
         playQuestion();
     };
 
-    const submitAnswer = () => {
-        if (answer === null) return;
+    const submitAnswer = (selectedAnswer: Answer) => {
         const response: UserResponse = {
             question,
-            answer,
+            answer: selectedAnswer,
             isEvaluation: question.trainingPhase === "evaluation",
         };
         if (recordTiming && startedAt.current) {
@@ -429,7 +461,7 @@ export function TestQuestion({
                             ? "Which song is in major mode (Happier)?"
                             : "Listen, then choose an answer"}
             </p>
-            <form className="test-form" onSubmit={(event) => { event.preventDefault(); submitAnswer(); }}>
+            <div className="test-form">
                 <fieldset>
                     <div className="choice-row">
                         {optionsFor(question).map((option) => {
@@ -454,7 +486,10 @@ export function TestQuestion({
                                         type="radio"
                                         name={question.id}
                                         checked={answer === option.value}
-                                        onChange={() => setAnswer(option.value)}
+                                        onChange={() => {
+                                            setAnswer(option.value);
+                                            submitAnswer(option.value);
+                                        }}
                                     />
                                     {option.label}
                                 </label>
@@ -471,11 +506,8 @@ export function TestQuestion({
                             {debugSkipLabel ?? "Skip 10 questions"}
                         </button>
                     )}
-                    <button className="primary-button" type="submit" disabled={answer === null}>
-                        Next
-                    </button>
                 </div>
-            </form>
+            </div>
         </>
     );
 }

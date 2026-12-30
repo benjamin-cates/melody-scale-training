@@ -232,6 +232,7 @@ function createSoundFontVoice(
   const midiNote = Math.max(0, Math.min(127, note + 21));
   let synthesizer: WorkletSynthesizer | null = null;
   let noteStart = 0;
+  let noteEnd: number | null = null;
   let stopped = false;
   let noteOnScheduled = false;
 
@@ -240,11 +241,14 @@ function createSoundFontVoice(
       if (stopped) return;
       synthesizer = loadedSynthesizer;
       noteStart = Math.max(start, synthesizer.currentTime + 0.005);
+      noteEnd = duration === undefined
+        ? null
+        : noteStart + duration + settings.noteOffDelay;
       synthesizer.noteOn(settings.channel, midiNote, velocity, { time: noteStart });
       noteOnScheduled = true;
-      if (duration !== undefined) {
+      if (noteEnd !== null) {
         synthesizer.noteOff(settings.channel, midiNote, {
-          time: noteStart + duration + settings.noteOffDelay,
+          time: noteEnd,
         });
       }
     })
@@ -255,9 +259,13 @@ function createSoundFontVoice(
   const stop = () => {
     if (stopped) return;
     stopped = true;
-    if (synthesizer && noteOnScheduled) {
+    if (
+      synthesizer
+      && noteOnScheduled
+      && (noteEnd === null || synthesizer.currentTime < noteEnd)
+    ) {
       synthesizer.noteOff(settings.channel, midiNote, {
-        time: Math.max(synthesizer.currentTime, noteStart) + settings.noteOffDelay,
+        time: Math.max(synthesizer.currentTime, noteStart),
       });
     }
   };

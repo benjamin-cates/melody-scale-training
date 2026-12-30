@@ -430,6 +430,9 @@ export function Training() {
             </button>
             {resetMessage && <p className="experiment-login-status" role="status">{resetMessage}</p>}
           </form>
+          <a className="secondary-button experiment-login-submit" href="#/create_account">
+            Create account
+          </a>
           {isDebug && !showDebugSetup && (
             <button
               className="secondary-button experiment-login-submit"

@@ -23,6 +23,8 @@ type MelodyAnswer = "major" | "minor";
 type Answer = PitchAnswer | ChordAnswer | ChordOddballAnswer | MelodyAnswer;
 type SequencedPlaybackEvent = ChordPlaybackEvent & { sequenceIndex?: number };
 
+const VISUAL_ATTACK_LEAD_SECONDS = 0.07;
+
 export interface Question {
     id: string;
     guidance?: "visual" | "visual-enhanced" | "answer" | "none";
@@ -133,8 +135,8 @@ async function getPlaybackEvents(question: Question, melodySong?: Song): Promise
     const transpose = question.transposeSemitones ?? 0;
     const getModeNotes = (mode: Scale) =>
         question.sourceTonic !== undefined
-        && question.sourceScale
-        && question.sourceScale !== mode
+            && question.sourceScale
+            && question.sourceScale !== mode
             ? convertSongModeNotes(notes, question.sourceTonic, question.sourceScale)
             : notes;
     const getMelodyEvents = (
@@ -262,25 +264,32 @@ export function TestQuestion({
                 setActiveChoiceIndex((current) =>
                     current === nextChoiceIndex ? current : nextChoiceIndex);
             }
+            const visibleEventIndices: number[] = [];
             const activeEventIndices: number[] = [];
             const nextActiveNotes: SongNote[] = [];
             events.forEach((event, index) => {
-                if (elapsed < event.onset || elapsed >= event.onset + event.duration) return;
-                activeEventIndices.push(index);
+                if (
+                    elapsed < event.onset - VISUAL_ATTACK_LEAD_SECONDS
+                    || elapsed >= event.onset + event.duration
+                ) return;
+                visibleEventIndices.push(index);
                 nextActiveNotes.push({ noteIndices: event.noteIndices, duration: event.duration });
+                if (elapsed >= event.onset) activeEventIndices.push(index);
             });
-            const signature = activeEventIndices.join("|");
+            const signature = visibleEventIndices.join("|");
             if (signature !== activeNotesSignature.current) {
-                const newlyActiveEvents = activeEventIndices.filter((index) => !previousActiveEventIndices.current.includes(index));
                 activeNotesSignature.current = signature;
-                previousActiveEventIndices.current = activeEventIndices;
                 setActiveNotes(nextActiveNotes);
-                if (newlyActiveEvents.length > 0) {
-                    setNoteAttack((attack) => ({
-                        id: (attack?.id ?? 0) + 1,
-                        noteIndices: newlyActiveEvents.flatMap((index) => events[index].noteIndices),
-                    }));
-                }
+            }
+            const newlyStartedEvents = activeEventIndices.filter(
+                (index) => !previousActiveEventIndices.current.includes(index),
+            );
+            previousActiveEventIndices.current = activeEventIndices;
+            if (newlyStartedEvents.length > 0) {
+                setNoteAttack((attack) => ({
+                    id: (attack?.id ?? 0) + 1,
+                    noteIndices: newlyStartedEvents.flatMap((index) => events[index].noteIndices),
+                }));
             }
             if (elapsed < Math.max(0, ...events.map((event) => event.onset + event.duration))) {
                 animationFrame.current = requestAnimationFrame(updateActiveNotes);
@@ -416,9 +425,9 @@ export function TestQuestion({
                     ? answer === question.correctAnswer ? "Correct" : "Not quite"
                     : question.type === "chord" && question.chordIntervals
                         ? "Which one is different?"
-                    : question.type === "melody" && question.melodyPair
-                        ? "Which song is in major mode (Happier)?"
-                    : "Listen, then choose an answer"}
+                        : question.type === "melody" && question.melodyPair
+                            ? "Which song is in major mode (Happier)?"
+                            : "Listen, then choose an answer"}
             </p>
             <form className="test-form" onSubmit={(event) => { event.preventDefault(); submitAnswer(); }}>
                 <fieldset>

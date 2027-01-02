@@ -9,6 +9,8 @@ import {
 import { CHORD_SEQUENCE_DURATION, CHORD_SEQUENCE_GAP, getChordPlaybackEvents, type ChordPlaybackEvent } from "./audio/chord-playback";
 import { Chromatone } from "./audio/Chromatone";
 import { MusicSymbol, type MusicSymbolType } from "./audio/MusicSymbol";
+import { PianoRoll, type PianoRollModeShift, type PianoRollTrack } from "./audio/PianoRoll";
+import { isPianoRollEnabled, subscribeToPianoRollChanges } from "./audio/piano-roll-settings";
 import { getEssenPracticeNotes } from "./audio/essen-practice";
 import {
     convertSongModeNotes,
@@ -27,9 +29,14 @@ type ChordAnswer = "same" | "different";
 type ChordOddballAnswer = "first" | "second" | "third";
 type MelodyAnswer = "major" | "minor";
 type Answer = PitchAnswer | ChordAnswer | ChordOddballAnswer | MelodyAnswer;
-type SequencedPlaybackEvent = ChordPlaybackEvent & { sequenceIndex?: number };
+type SequencedPlaybackEvent = ChordPlaybackEvent & {
+    sequenceIndex?: number;
+    modeShiftedPitches?: PianoRollModeShift[];
+};
 
 const VISUAL_ATTACK_LEAD_SECONDS = 0.07;
+const PIANO_ROLL_VISUAL_LEAD_SECONDS = 0.07;
+const EMPTY_PIANO_ROLL_TRACKS: PianoRollTrack[] = [];
 
 export interface Question {
     id: string;
@@ -147,20 +154,31 @@ async function getPlaybackEvents(question: Question, melodySong?: Song): Promise
             : notes;
     const getMelodyEvents = (
         melodyNotes: SongNote[],
+        alternateModeNotes: SongNote[],
         tempoBpm: number,
         startAt: number,
         sequenceIndex?: number,
     ) => {
         let curOnset = 0;
         const beatDuration = 60 / tempoBpm;
-        const events = melodyNotes.flatMap((note): SequencedPlaybackEvent[] => {
+        const events = melodyNotes.flatMap((note, songNotePosition): SequencedPlaybackEvent[] => {
             const onset = note.onset ?? curOnset;
             if (onset >= 15) return [];
             curOnset = onset + note.duration;
+            const modeShiftedPitches = note.noteIndices.flatMap((noteIndex, pitchPosition) => {
+                const alternateNoteIndex = alternateModeNotes[songNotePosition]?.noteIndices[pitchPosition];
+                return alternateNoteIndex !== undefined && alternateNoteIndex !== noteIndex
+                    ? [{
+                        currentNoteIndex: noteIndex + transpose,
+                        alternateNoteIndex: alternateNoteIndex + transpose,
+                    }]
+                    : [];
+            });
             return [{
                 noteIndices: note.noteIndices.map((noteIndex) => noteIndex + transpose),
                 onset: startAt + onset * beatDuration,
                 duration: note.duration * beatDuration,
+                ...(modeShiftedPitches.length > 0 ? { modeShiftedPitches } : {}),
                 ...(sequenceIndex === undefined ? {} : { sequenceIndex }),
             }];
         });
@@ -169,14 +187,20 @@ async function getPlaybackEvents(question: Question, melodySong?: Song): Promise
     };
 
     if (question.melodyPair) {
+        const firstMode = question.melodyPair.first.mode;
+        const secondMode = question.melodyPair.second.mode;
+        const firstNotes = getModeNotes(firstMode);
+        const secondNotes = getModeNotes(secondMode);
         const first = getMelodyEvents(
-            getModeNotes(question.melodyPair.first.mode),
+            firstNotes,
+            secondNotes,
             question.melodyPair.first.tempoBpm,
             0,
             0,
         );
         const second = getMelodyEvents(
-            getModeNotes(question.melodyPair.second.mode),
+            secondNotes,
+            firstNotes,
             question.melodyPair.second.tempoBpm,
             first.duration + CHORD_SEQUENCE_GAP,
             1,
@@ -185,8 +209,10 @@ async function getPlaybackEvents(question: Question, melodySong?: Song): Promise
     }
 
     const melodyMode = question.melodyMode ?? question.sourceScale ?? "major";
+    const alternateMode = melodyMode === "major" ? "minor" : "major";
     return getMelodyEvents(
         getModeNotes(melodyMode),
+        getModeNotes(alternateMode),
         question.tempoBpm ?? 104,
         0,
     ).events;
@@ -214,9 +240,20 @@ export function TestQuestion({
     const [activeNotes, setActiveNotes] = useState<SongNote[]>([]);
     const [activeChoiceIndex, setActiveChoiceIndex] = useState<number | null>(null);
     const [noteAttack, setNoteAttack] = useState<{ id: number; noteIndices: number[] } | null>(null);
+    const [pianoRollEnabled, setPianoRollEnabled] = useState(isPianoRollEnabled);
+    const [pianoRollTimeline, setPianoRollTimeline] = useState<{
+        tracks: PianoRollTrack[];
+        audioStartTime: number;
+    } | null>(null);
+
+    useEffect(
+        () => subscribeToPianoRollChanges(() => setPianoRollEnabled(isPianoRollEnabled())),
+        [],
+    );
 
     const stopPlayback = () => {
         playbackGeneration.current += 1;
+        setPianoRollTimeline(null);
         soundFontStartTimeouts.current.forEach((timeout) => window.clearTimeout(timeout));
         soundFontStartTimeouts.current = [];
         if (animationFrame.current !== null) {
@@ -259,7 +296,6 @@ export function TestQuestion({
             }
             if (playbackGeneration.current !== generation) return;
         }
-        const start = context.currentTime + 0.05;
         const sequenceWindows = new Map<number, { start: number; end: number }>();
         for (const event of events) {
             if (event.sequenceIndex === undefined) continue;
@@ -271,6 +307,33 @@ export function TestQuestion({
                     : event.onset + event.duration,
             });
         }
+        const start = context.currentTime + 0.05;
+        const melodyPair = question.melodyPair;
+        const rollTracks: PianoRollTrack[] = melodyPair
+            ? ([0, 1] as const).flatMap((sequenceIndex) => {
+                const window = sequenceWindows.get(sequenceIndex);
+                if (!window) return [];
+                return [{
+                    duration: window.end - window.start,
+                    startOffset: window.start,
+                    notes: events
+                        .filter((event) => event.sequenceIndex === sequenceIndex)
+                        .map((event) => ({
+                            noteIndices: event.noteIndices,
+                            onset: event.onset - window.start,
+                            duration: event.duration,
+                            ...(event.modeShiftedPitches
+                                ? { modeShiftedPitches: event.modeShiftedPitches }
+                                : {}),
+                        })),
+                }];
+            })
+            : [{
+                duration: Math.max(0, ...events.map((event) => event.onset + event.duration)),
+                startOffset: 0,
+                notes: events,
+            }];
+        setPianoRollTimeline({ tracks: rollTracks, audioStartTime: start });
         events.forEach((event) => {
             event.noteIndices.forEach((noteIndex) => {
                 const noteStart = start + event.onset;
@@ -417,7 +480,22 @@ export function TestQuestion({
         ? "chord"
         : question.type === "melody" ? "melody"
             : "note";
-    const visualFeedback = showVisual ? (
+    const hidePianoRoll = pianoRollEnabled && !showVisual && question.type === "melody";
+    const visualFeedback = pianoRollEnabled && !hidePianoRoll ? (
+        <PianoRoll
+            keyLabel={showEnhancedVisual ? questionKeyLabel : undefined}
+            tonic={questionTonic}
+            showKey={showEnhancedVisual}
+            emphasizeTonic={showEnhancedVisual}
+            visualLeadSeconds={PIANO_ROLL_VISUAL_LEAD_SECONDS}
+            showAmbiguity={question.guidance === "visual"}
+            showModeDifferences={showEnhancedVisual && question.type === "melody"}
+            showSymbol={!showVisual}
+            symbol={questionSymbol}
+            tracks={pianoRollTimeline?.tracks ?? EMPTY_PIANO_ROLL_TRACKS}
+            audioStartTime={pianoRollTimeline?.audioStartTime ?? 0}
+        />
+    ) : !pianoRollEnabled && showVisual ? (
         <Chromatone
             keyLabel={showEnhancedVisual ? questionKeyLabel : undefined}
             tonic={showEnhancedVisual ? questionTonic : undefined}

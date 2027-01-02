@@ -77,6 +77,154 @@
 .chromatone-note-flash {
   animation: chromatone-note-attack 120ms ease-out both;
 }
+.piano-roll.chromatone {
+  display: block;
+  width: 100%;
+  padding: 18px 0 12px;
+  color: #f2f0e9;
+}
+.piano-roll-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 20px;
+  margin-bottom: 8px;
+  color: #f2c84b;
+  font: 12px "Trebuchet MS", sans-serif;
+  text-transform: capitalize;
+}
+.piano-roll-symbol {
+  width: 22px;
+  height: 28px;
+  color: #ef8a5b;
+}
+.piano-roll-tracks {
+  display: grid;
+  gap: 14px;
+}
+.piano-roll-body {
+  display: flex;
+  justify-content: center;
+}
+.piano-roll-rows {
+  display: flex;
+  width: 100%;
+  height: min(450px, 100vw);
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid #506067;
+}
+.piano-roll-row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-bottom: 1px solid rgb(80 96 103 / 45%);
+}
+.piano-roll-row:last-child {
+  border-bottom: 0;
+}
+.piano-roll-note-label {
+  z-index: 1;
+  display: flex;
+  flex: 0 0 42px;
+  align-items: center;
+  padding-left: 4px;
+  background: #26353c;
+  color: #c2cbc6;
+  font: 8px/1 "Trebuchet MS", sans-serif;
+}
+.piano-roll-lane {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: #1c282e;
+}
+.piano-roll-row.is-root,
+.piano-roll-row.is-root-above {
+  border-bottom-color: #f2f0e9;
+}
+.piano-roll-row.has-mode-shift {
+  position: relative;
+  z-index: 2;
+}
+.piano-roll-row.is-root .piano-roll-note-label {
+  background: #ef8a5b;
+  color: #26353c;
+  font-weight: bold;
+}
+.piano-roll-note {
+  --piano-roll-note-color: #ef8a5b;
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  min-width: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--piano-roll-note-color) 55%, #1c282e);
+  opacity: 1;
+  transition: background-color 60ms ease-out;
+}
+.piano-roll-note.is-major-only {
+  --piano-roll-note-color: #f2c84b;
+}
+.piano-roll-note.is-minor-only {
+  --piano-roll-note-color: #8fd8ef;
+}
+.piano-roll-note.is-mode-shift {
+  z-index: 3;
+}
+.piano-roll-note.is-mode-shift-up {
+  top: calc(-100% - 1px);
+  bottom: 1px;
+}
+.piano-roll-note.is-mode-shift-down {
+  top: 0;
+  bottom: -100%;
+}
+.piano-roll-note.is-mode-shift::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: #26353c;
+  font: 900 13px/1 "Trebuchet MS", sans-serif;
+  -webkit-text-stroke: 0.3px currentColor;
+  text-shadow: 0 0 2px #f2f0e9;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.piano-roll-note.is-mode-shift::after {
+  content: "?";
+}
+.piano-roll-note.is-major-only::after,
+.piano-roll-note.is-minor-only::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-right: 4px solid transparent;
+  border-left: 4px solid transparent;
+  content: "";
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.piano-roll-note.is-major-only::after {
+  border-bottom: 6px solid #26353c;
+}
+.piano-roll-note.is-minor-only::after {
+  border-top: 6px solid #26353c;
+}
+.piano-roll-note.is-playing {
+  background: var(--piano-roll-note-color);
+  animation: piano-roll-note-flash 180ms ease-out;
+}
+@keyframes piano-roll-note-flash {
+  from {
+    filter: brightness(2);
+  }
+  to {
+    filter: brightness(1);
+  }
+}
 @keyframes chromatone-note-attack {
   from {
     opacity: 0.60;

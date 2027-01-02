@@ -14,6 +14,7 @@ import {
 import { openSpectrogramPopup } from "./SpectrogramPopup";
 import { startFinalAudioRecording, type FinalAudioRecording } from "./spectrogram-recording";
 import { getAudioContext, getTimbre, preloadTimbre, setTimbre, TIMBRES, TIMBRE_LABELS, type Timbre } from "./audio";
+import { isPianoRollEnabled, setPianoRollEnabled, subscribeToPianoRollChanges } from "./piano-roll-settings";
 
 function getIntensityColor(intensity: number): { background: string; shadow: string } {
   if (intensity <= 0.02) {
@@ -45,6 +46,7 @@ export function Vocoder({ forceEnabled, showControls = true }: VocoderProps = {}
   const [audioSampleRate, setAudioSampleRate] = useState(48000);
   const [isRecording, setIsRecording] = useState(false);
   const [timbre, setSelectedTimbre] = useState<Timbre>(getTimbre);
+  const [pianoRollEnabled, setIsPianoRollEnabled] = useState(isPianoRollEnabled);
   const [isTimbreLoading, setIsTimbreLoading] = useState(false);
   const [settings, setSettings] = useState(DEFAULT_VOCODER_SETTINGS);
   const [error, setError] = useState("");
@@ -55,6 +57,11 @@ export function Vocoder({ forceEnabled, showControls = true }: VocoderProps = {}
   const centers = useMemo(() => getVocoderCenterFrequencies(settings), [settings]);
   const isVocoderEnabled = forceEnabled ?? enabled;
   const isSmearingEnabled = forceEnabled === undefined && smearingEnabled;
+
+  useEffect(
+    () => subscribeToPianoRollChanges(() => setIsPianoRollEnabled(isPianoRollEnabled())),
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -211,6 +218,14 @@ export function Vocoder({ forceEnabled, showControls = true }: VocoderProps = {}
         <div className="vocoder-panel">
           <div className="vocoder-panel-body">
             <div className="vocoder-timbre">
+              <button
+                className={`vocoder-power vocoder-piano-roll-toggle ${pianoRollEnabled ? "is-on" : ""}`}
+                type="button"
+                aria-pressed={pianoRollEnabled}
+                onClick={() => setPianoRollEnabled(!pianoRollEnabled)}
+              >
+                {pianoRollEnabled ? "Use spiral chromagram" : "Use piano roll"}
+              </button>
               <label className="vocoder-field">
                 <span>Playback timbre</span>
                 <select

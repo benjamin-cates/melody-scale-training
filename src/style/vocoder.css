@@ -71,6 +71,9 @@
   padding-bottom: 16px;
   border-bottom: 1px solid #506067;
 }
+.vocoder-piano-roll-toggle {
+  margin-bottom: 14px;
+}
 .vocoder-controls {
   flex: 1;
   min-width: 0;

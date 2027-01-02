@@ -586,7 +586,7 @@ export function Chromatone({
       index,
       d: chromaStickPath(index),
       stroke: isFocus ? "#ffffff" : "#f2c84b",
-      strokeWidth: isFocus ? 2.5 : 1.5,
+      strokeWidth: isFocus ? 4 : 1.5,
     }];
   });
   const hasHighlightedChroma = highlightedChromaSticks.length > 0;

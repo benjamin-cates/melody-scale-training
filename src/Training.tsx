@@ -690,7 +690,7 @@ export function Training() {
   if (page === "practice") {
     return (
       <>
-        {hiddenVocoder}
+        {isDebug ? <Vocoder /> : hiddenVocoder}
         <InterleavedTraining
           initialLevels={{ chordLevel: profile.chordLevel, melodyLevel: profile.melodyLevel }}
           debugEnabled={isDebug}
